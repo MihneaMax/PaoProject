@@ -1,0 +1,500 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[romanian]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{shapes, arrows.meta, positioning}
+
+\geometry{margin=2.5cm}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!60!black
+}
+
+\definecolor{primary}{RGB}{25, 55, 95}
+\definecolor{accent}{RGB}{0, 102, 153}
+\definecolor{lightgray}{RGB}{245, 247, 250}
+
+\titleformat{\section}{\Large\bfseries\color{primary}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{accent}}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{gray}{Programare Avansată pe Obiecte}}
+\fancyhead[R]{\small\textcolor{gray}{Proiect 2026}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\studentname}{Vicol Mihnea-Ioan}
+\newcommand{\group}{233}
+
+\begin{document}
+
+% ===== COPERTĂ =====
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    {\Large\textsc{Universitatea ...}}\\[0.4cm]
+    {\large Facultatea de Automatică și Calculatoare}\\[2cm]
+
+    \rule{\linewidth}{1.2pt}\\[0.6cm]
+    {\Huge\bfseries\color{primary} Bibliotecă Digitală}\\[0.3cm]
+    {\LARGE\color{accent} Proiect --- Programare Avansată pe Obiecte}\\[0.4cm]
+    \rule{\linewidth}{1.2pt}
+
+    \vspace{2cm}
+    \begin{tabular}{rl}
+        \textbf{Student:} & \studentname \\[0.3cm]
+        \textbf{Grupă:}   & \group \\[0.3cm]
+        \textbf{Tema:}    & Bibliotecă digitală (tema 4) \\[0.3cm]
+        \textbf{An:}      & 2026 \\
+    \end{tabular}
+
+    \vfill
+    {\large Aplicație consolă Java --- Etapa I \& Etapa II}\\[0.5cm]
+    {\small \today}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ===== 1. PREZENTARE =====
+\section{Prezentare generală}
+
+Proiectul implementează un \textbf{sistem de management pentru o bibliotecă digitală}, sub forma unei \textbf{aplicații consolă în Java}. Tema aleasă este \textit{„Bibliotecă digitală”} (varianta 4 din lista de teme sugerate la cursul de Programare Avansată pe Obiecte).
+
+Scopul aplicației este gestionarea resurselor unei biblioteci: autori, membri, categorii, cărți (fizice și electronice), împrumuturi, recenzii și calculul amenzilor pentru întârzieri. Utilizatorul interacționează printr-un \textbf{meniu text} cu opțiuni numerotate; fiecare operație trece prin stratul de \textbf{servicii}, care aplică regulile de business și apelează \textbf{DAO-urile} pentru persistență în baza de date.
+
+Proiectul acoperă \textbf{Etapa I} (OOP, colecții, consolă) și \textbf{Etapa II} (JDBC, CRUD, audit CSV). Etapa III (bonus) nu este implementată.
+
+% ===== 2. TEHNOLOGII =====
+\section{Tehnologii și configurare}
+
+\begin{table}[h]
+\centering
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Componentă} & \textbf{Detaliu} \\
+\midrule
+Limbaj              & Java 21 \\
+Build               & Maven (\texttt{pom.xml}) \\
+Bază de date        & H2 Database 2.3 (embedded, fișier local) \\
+Persistență         & JDBC pur (fără JPA/Hibernate) \\
+Artefact            & \texttt{ro.pao:biblioteca-digitala:1.0.0} \\
+Pachet rădăcină     & \texttt{ro.pao.biblioteca} \\
+\bottomrule
+\end{tabular}
+\caption{Stack tehnologic}
+\end{table}
+
+Baza de date este stocată în \texttt{./data/biblioteca}. La prima rulare, \texttt{DatabaseManager} creează tabelele și inserează \textbf{date demo} dacă baza este goală.
+
+\subsection{Rulare}
+
+\begin{verbatim}
+cd PROIECT
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+mvn -q compile exec:java
+\end{verbatim}
+
+% ===== 3. ARHITECTURĂ =====
+\section{Arhitectura aplicației}
+
+Aplicația urmează o \textbf{arhitectură pe straturi}, cu separare clară a responsabilităților:
+
+\begin{center}
+\begin{tikzpicture}[
+    box/.style={draw=primary, fill=lightgray, rounded corners,
+                minimum width=3.2cm, minimum height=0.9cm, align=center, font=\small},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, color=accent}
+]
+    \node[box] (main) {Main.java\\(meniu consolă)};
+    \node[box, below=0.9cm of main] (svc) {Service\\(business logic)};
+    \node[box, below left=0.9cm and 0.3cm of svc] (audit) {AuditService\\(singleton)};
+    \node[box, below=0.9cm of svc] (dao) {DAO\\(JDBC)};
+    \node[box, below=0.9cm of dao] (db) {DatabaseManager\\(singleton)};
+    \node[box, below=0.9cm of db] (h2) {H2 Database};
+
+    \draw[arrow] (main) -- (svc);
+    \draw[arrow] (svc) -- (audit);
+    \draw[arrow] (svc) -- (dao);
+    \draw[arrow] (dao) -- (db);
+    \draw[arrow] (db) -- (h2);
+\end{tikzpicture}
+\end{center}
+
+\begin{description}[leftmargin=3cm, style=nextline]
+    \item[Main] Citește input, validează, apelează serviciile, afișează rezultate; gestionează excepțiile.
+    \item[Service] Logică de business, colecții Java, apel audit.
+    \item[DAO] SQL parametrizat, mapare ResultSet $\rightarrow$ obiecte model.
+    \item[db] Conexiune unică H2, inițializare schemă, seed.
+    \item[model] Entități OOP cu encapsulare.
+\end{description}
+
+% ===== 4. MODEL OOP =====
+\section{Modelul obiectual (Etapa I)}
+
+\subsection{Entități --- 12 clase}
+
+\begin{table}[h]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Clasă} & \textbf{Rol} \\
+\midrule
+\texttt{Person}       & Clasă abstractă de bază pentru persoane \\
+\texttt{Member}       & Membru al bibliotecii \\
+\texttt{Librarian}    & Bibliotecar (extinde Member) \\
+\texttt{Author}       & Autor de cărți \\
+\texttt{Category}    & Categorie bibliografică \\
+\texttt{Publisher}    & Editură \\
+\texttt{LibraryItem}  & Element abstract în catalog \\
+\texttt{PhysicalBook} & Carte fizică (ISBN, pagini, raft) \\
+\texttt{EBook}        & Carte electronică (format, MB, DRM) \\
+\texttt{Loan}         & Împrumut carte--membru \\
+\texttt{Review}       & Recenzie de la membru \\
+\texttt{Fine}         & Amendă calculată \\
+\bottomrule
+\end{tabular}
+\caption{Entitățile sistemului}
+\end{table}
+
+\subsection{Ierarhii de moștenire}
+
+\textbf{Ierarhia 1 --- Persoane:}
+\begin{verbatim}
+Person (abstract, implements Printable)
+├── Member
+│   └── Librarian
+└── Author (implements Comparable<Author>)
+\end{verbatim}
+
+\textbf{Ierarhia 2 --- Catalog:}
+\begin{verbatim}
+LibraryItem (abstract, implements Printable)
+├── PhysicalBook  → ItemFormat.PHYSICAL
+└── EBook         → ItemFormat.EBOOK
+\end{verbatim}
+
+\begin{itemize}
+    \item \texttt{Person} are câmpuri \texttt{protected}: \texttt{id}, \texttt{name}, \texttt{email}.
+    \item \texttt{Member} adaugă \texttt{MemberType} (enum) și \texttt{maxLoans}.
+    \item \texttt{Librarian} setează automat tipul \texttt{LIBRARIAN} și adaugă \texttt{department}.
+    \item \texttt{Author} implementează \texttt{Comparable<Author>} pentru sortare în \texttt{TreeSet}.
+    \item \texttt{LibraryItem} definește metoda abstractă \texttt{getExtraInfo()}.
+\end{itemize}
+
+\subsection{Relații între entități}
+
+\begin{itemize}
+    \item \textbf{Asociere:} \texttt{Loan} leagă un \texttt{Member} de un \texttt{LibraryItem}.
+    \item \textbf{Compunere logică:} o carte aparține unei categorii și unui autor (FK în BD).
+    \item \textbf{Agregare:} \texttt{Fine} este derivată dintr-un \texttt{Loan}.
+\end{itemize}
+
+\subsection{Interfețe}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Interfață} & \textbf{Metodă} & \textbf{Implementări} \\
+\midrule
+\texttt{Printable}   & \texttt{toDisplayString()} & Person, Category, LibraryItem, Loan, Review, Fine \\
+\texttt{Calculable}  & \texttt{calculate()}       & Fine (2.5 RON/zi întârziere) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Enumerări}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Enum} & \textbf{Valori} & \textbf{Utilizare} \\
+\midrule
+\texttt{LoanStatus}  & ACTIVE, RETURNED, OVERDUE & Starea împrumutului \\
+\texttt{ItemFormat}  & PHYSICAL, EBOOK           & Tip carte \\
+\texttt{MemberType}  & STANDARD, PREMIUM, LIBRARIAN & Tip membru \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Encapsulare}
+
+Toate clasele de model au atribute \textbf{private} sau \textbf{protected}, constructori, getter/setter --- fără câmpuri publice expuse.
+
+% ===== 5. COLECȚII =====
+\section{Colecții Java}
+
+\begin{table}[h]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Colecție} & \textbf{Unde} & \textbf{Scop} \\
+\midrule
+\texttt{ArrayList} & MemberService, LoanService & Liste ordonate \\
+\texttt{HashSet}   & BookService & Titluri unice disponibile \\
+\texttt{HashMap}   & CategoryService & Acces rapid id $\rightarrow$ Category \\
+\texttt{TreeSet}   & AuthorService & Autori sortați alfabetic \\
+\texttt{TreeMap}   & AuthorService & Raport autor $\rightarrow$ nr. cărți \\
+\bottomrule
+\end{tabular}
+\caption{Cele 5 tipuri de colecții folosite}
+\end{table}
+
+\textbf{Colecție sortată:} \texttt{TreeSet<Author>} folosește \texttt{compareTo()} (nume, apoi id).
+
+\textbf{Moștenire în colecții:} \texttt{List<LibraryItem>} conține \texttt{PhysicalBook} și \texttt{EBook} --- polimorfism la citire din BD.
+
+% ===== 6. EXCEPȚII =====
+\section{Gestionarea excepțiilor}
+
+\begin{itemize}
+    \item \texttt{NotFoundException} --- element inexistent, carte indisponibilă, limită împrumuturi.
+    \item \texttt{InvalidInputException} --- input gol, non-numeric, rating invalid.
+    \item \texttt{InputValidator} --- centralizează validarea din consolă.
+\end{itemize}
+
+În \texttt{Main}, bucla principală are \texttt{try/catch} pentru ambele excepții + una generică (\texttt{SQLException}). Aplicația \textbf{nu se oprește} la erori uzuale de input.
+
+% ===== 7. SERVICII =====
+\section{Stratul de servicii}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}p{3.2cm}p{9.5cm}@{}}
+\toprule
+\textbf{Serviciu} & \textbf{Responsabilități} \\
+\midrule
+\texttt{AuthorService}   & CRUD autori, TreeSet sortat, raport TreeMap \\
+\texttt{MemberService}   & CRUD membri \\
+\texttt{CategoryService} & CRUD categorii, HashMap \\
+\texttt{BookService}     & Cărți fizice/eBook, căutare, filtrare \\
+\texttt{LoanService}     & Împrumut, returnare, OVERDUE, amendă \\
+\texttt{ReviewService}   & Recenzii, rating mediu \\
+\texttt{AuditService}    & Singleton --- scrie în \texttt{audit.csv} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reguli de business}
+
+\begin{itemize}
+    \item La \textbf{împrumut}: verifică membru, carte, disponibilitate, limita \texttt{maxLoans}; termen 14 zile.
+    \item La \textbf{returnare}: status RETURNED, carte devine disponibilă.
+    \item La \textbf{amendă}: zile între \texttt{dueDate} și data returnării (sau azi).
+    \item La \textbf{carte nouă}: validează autor și categorie existente.
+\end{itemize}
+
+% ===== 8. MENIU =====
+\section{Meniul aplicației --- 20 acțiuni}
+
+\begin{longtable}{@{}clp{7.5cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Acțiune} & \textbf{Detaliu} \\
+\midrule
+\endhead
+1  & Adaugă autor              & AuthorService + INSERT \\
+2  & Adaugă membru             & Member sau Librarian \\
+3  & Adaugă categorie          & CategoryService \\
+4  & Adaugă carte fizică       & PhysicalBook \\
+5  & Adaugă eBook              & EBook \\
+6  & Caută carte după titlu    & SQL LIKE \\
+7  & Filtrează după categorie  & SELECT WHERE category\_id \\
+8  & Titluri disponibile       & HashSet \\
+9  & Creează împrumut          & LoanService, 14 zile \\
+10 & Returnează carte          & UPDATE status + disponibilitate \\
+11 & Împrumuturi active        & ACTIVE / OVERDUE \\
+12 & Adaugă recenzie           & ReviewService \\
+13 & Raport top autori         & TreeMap \\
+14 & Autori sortați            & TreeSet \\
+15 & Calculează amendă         & Fine + Calculable \\
+16 & Actualizează membru       & UPDATE \\
+17 & Șterge carte              & DELETE \\
+18 & Listează tot              & autori + membri + cărți + Map \\
+19 & Rating mediu              & AVG în SQL \\
+20 & Marchează întârzieri      & status OVERDUE \\
+0  & Ieșire                    & --- \\
+\bottomrule
+\caption{Opțiunile meniului (cerința: minimum 12)}
+\end{longtable}
+
+% ===== 9. PERSISTENȚĂ =====
+\section{Persistența --- Etapa II (JDBC + H2)}
+
+\subsection{DatabaseManager (Singleton)}
+
+\begin{itemize}
+    \item Pattern singleton sincronizat (\texttt{getInstance()}).
+    \item URL: \texttt{jdbc:h2:file:./data/biblioteca}.
+    \item La instanțiere: \texttt{initSchema()} + \texttt{seedIfEmpty()}.
+\end{itemize}
+
+\subsection{Schema bazei de date}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Tabel} & \textbf{Chei} \\
+\midrule
+categories  & PK id \\
+publishers  & PK id \\
+authors     & PK id \\
+members     & PK id, UNIQUE email \\
+books       & PK id, FK $\rightarrow$ authors, categories, publishers \\
+loans       & PK id, FK $\rightarrow$ members, books \\
+reviews     & PK id, FK $\rightarrow$ books, members \\
+fines       & PK id, FK $\rightarrow$ loans, members \\
+\bottomrule
+\end{tabular}
+\caption{Schema relațională (8 tabele)}
+\end{table}
+
+Tabelul \texttt{books} este polimorfic: coloane pentru PHYSICAL (\texttt{isbn}, \texttt{pages}, \texttt{shelf\_location}) și EBOOK (\texttt{file\_format}, \texttt{file\_size\_mb}, \texttt{drm\_protected}).
+
+\subsection{Strat DAO --- CRUD pe 6 entități}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}l@{}}
+\toprule
+\textbf{DAO} \\
+\midrule
+AuthorDao, MemberDao, CategoryDao, BookDao, LoanDao, ReviewDao \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tehnici JDBC: \texttt{PreparedStatement}, \texttt{RETURN\_GENERATED\_KEYS}, mapare manuală \texttt{ResultSet}, try-with-resources.
+
+\subsection{Singleton-uri}
+
+\begin{enumerate}
+    \item \texttt{DatabaseManager} --- conexiune și inițializare BD.
+    \item \texttt{AuditService} --- scriere audit CSV.
+\end{enumerate}
+
+% ===== 10. AUDIT =====
+\section{Serviciul de audit}
+
+La fiecare operație reușită se scrie în \texttt{audit.csv}:
+
+\begin{verbatim}
+nume_actiune,timestamp
+adauga_autor,2026-05-21T14:23:11
+creeaza_imprumut,2026-05-21T14:25:03
+\end{verbatim}
+
+\begin{itemize}
+    \item Format timestamp: \textbf{ISO-8601} (\texttt{DateTimeFormatter.ISO\_LOCAL\_DATE\_TIME}).
+    \item Scriere append; header creat automat.
+    \item Exemple: \texttt{returneaza\_carte}, \texttt{raport\_top\_autori}, \texttt{filtreaza\_carti\_categorie}.
+\end{itemize}
+
+% ===== 11. FLUXURI =====
+\section{Fluxuri reprezentative}
+
+\subsection{Împrumut carte}
+
+\begin{enumerate}
+    \item Utilizator introduce ID membru + ID carte.
+    \item \texttt{LoanService} verifică membru, carte, disponibilitate, \texttt{maxLoans}.
+    \item \texttt{LoanDao.insert()} --- status ACTIVE, 14 zile.
+    \item \texttt{BookDao.setAvailability(false)}.
+    \item \texttt{AuditService.log("creeaza\_imprumut")}.
+\end{enumerate}
+
+\subsection{Returnare}
+
+\begin{enumerate}
+    \item Verificare împrumut existent și ne-returnat.
+    \item UPDATE: \texttt{return\_date}, status RETURNED.
+    \item Cartea devine disponibilă.
+\end{enumerate}
+
+% ===== 12. ORGANIZARE =====
+\section{Organizarea codului}
+
+\begin{verbatim}
+ro.pao.biblioteca/
+├── Main.java
+├── db/DatabaseManager.java
+├── dao/          (6 DAO-uri)
+├── service/      (6 servicii + AuditService)
+├── model/        (12 entități)
+├── enums/        (3 enum-uri)
+├── interfaces/   (Printable, Calculable)
+├── exception/    (2 excepții)
+└── util/InputValidator.java
+\end{verbatim}
+
+% ===== 13. SEED =====
+\section{Date inițiale (seed)}
+
+La prima rulare: 3 categorii, 2 editori, 2 autori (Eliade, Orwell), 2 membri (Ana Popescu, Ion Librar), 2 cărți (\textit{Maitreyi}, \textit{1984}).
+
+% ===== 14. MAPARE CERINȚE =====
+\section{Mapare cerințe proiect}
+
+\begin{table}[h]
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Cerință} & \textbf{Status} \\
+\midrule
+$\geq$12 acțiuni              & 20 în meniu \\
+$\geq$10 entități             & 12 clase \\
+Ierarhie moștenire            & 2 ierarhii \\
+$\geq$3 colecții              & 5 tipuri \\
+Colecție sortată              & TreeSet + TreeMap \\
+Interfață                     & Printable, Calculable \\
+Enum în model                 & 3 enum-uri \\
+try/catch                     & Main + excepții \\
+Service + Main                & da \\
+Schema BD + chei              & 8 tabele \\
+CRUD $\geq$5 entități         & 6 entități \\
+DAO separat                   & 6 clase \\
+Singleton BD / audit          & da \\
+Audit CSV ISO-8601            & da \\
+Fără crash scenarii uzuale    & validare + excepții \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===== 15. CONCLUZIE =====
+\section{Concluzie}
+
+Proiectul \textbf{Bibliotecă Digitală} demonstrează aplicarea conceptelor de programare orientată pe obiecte (moștenire, polimorfism, interfețe, encapsulare), a colecțiilor Java cu sortare și rapoarte, și a persistenței relaționale prin JDBC într-un flux coerent de consolă. Arhitectura pe straturi (Main $\rightarrow$ Service $\rightarrow$ DAO $\rightarrow$ H2) respectă cerințele academice ale etapelor I și II.
+
+\vspace{1.5cm}
+\begin{flushright}
+    \rule{6cm}{0.4pt}\\[0.3cm]
+    \studentname\\
+    Grupa \group\\
+    \textit{Proiect PAO --- 2026}
+\end{flushright}
+
+\end{document}

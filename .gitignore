@@ -1,0 +1,6 @@
+target/
+data/
+audit.csv
+.idea/
+*.iml
+.DS_Store
